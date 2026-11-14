@@ -6,6 +6,8 @@
 	<string>BluetoothBattery</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.mac-bluetooth-battery.status</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon.icns</string>
 	<key>CFBundleName</key>
 	<string>蓝牙设备电量</string>
 	<key>CFBundlePackageType</key>

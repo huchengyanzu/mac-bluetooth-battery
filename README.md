@@ -34,6 +34,8 @@ bash build.sh
 
 默认产物为 `.build/BluetoothBattery.app`。脚本仅编译、打包与本地 ad-hoc 签名；**不会安装、启动应用或修改已有安装**。不接受 `--run` 等参数。可用 `BUILD_DIR` 指向专用构建目录，例如：
 
+构建脚本会用系统自带的 `sips` / `iconutil` 把 `AppIcon.png`（1024×1024 PNG）转换成多尺寸 `AppIcon.icns` 并放入应用包，`Info.plist` 通过 `CFBundleIconFile` 引用它。替换该 PNG 即可自定义应用图标。仓库只保存源图；生成的 `AppIcon.iconset` 与 `.icns` 都留在构建目录，不提交。
+
 ```bash
 BUILD_DIR="$PWD/.build-check" bash build.sh
 ```
@@ -79,6 +81,7 @@ Sources/
   Models.swift            设备模型、数据校验与合并
   DeviceIcon.swift        AppKit 模板图标
   main.swift              菜单栏、设置和用户级登录启动项
+AppIcon.png        应用图标源图（1024×1024）
 Info.plist                应用元信息与蓝牙用途说明
 build.sh                  仅本地构建
 uninstall.sh              只读卸载位置提示
