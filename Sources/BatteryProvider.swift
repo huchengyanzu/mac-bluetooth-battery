@@ -65,7 +65,11 @@ final class BLEBatteryReader: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     }
 
     func setTargets(_ uuidStrings: [String]) {
-        targets = Set(uuidStrings.map { $0.uppercased() })
+        let nextTargets = Set(uuidStrings.map { $0.uppercased() })
+        let removed = targets.subtracting(nextTargets)
+        for key in removed { forget(key) }
+        targets = nextTargets
+        if !removed.isEmpty { onUpdate?() }
         if central.state == .poweredOn { attach() }
     }
 
@@ -112,6 +116,12 @@ final class BLEBatteryReader: NSObject, CBCentralManagerDelegate, CBPeripheralDe
         // 设备由系统独占时保持已缓存的读数，不干扰连接。
     }
 
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        let key = peripheral.identifier.uuidString.uppercased()
+        forget(key)
+        onUpdate?()
+    }
+
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let service = peripheral.services?.first(where: { $0.uuid == batteryService }) else { return }
         peripheral.discoverCharacteristics([batteryLevel], for: service)
@@ -125,14 +135,26 @@ final class BLEBatteryReader: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        let key = peripheral.identifier.uuidString.uppercased()
         guard error == nil, characteristic.uuid == batteryLevel,
               let data = characteristic.value, data.count == 1,
-              let value = data.first else { return }
-        let key = peripheral.identifier.uuidString.uppercased()
+              let value = data.first else {
+            if error != nil {
+                levels[key] = nil
+                onUpdate?()
+            }
+            return
+        }
         let percent = Int(value)
         guard (0...100).contains(percent) else { return }
         levels[key] = percent
         onUpdate?()
+    }
+
+    private func forget(_ key: String) {
+        levels[key] = nil
+        characteristics[key] = nil
+        peripherals[key] = nil
     }
 }
 

@@ -95,25 +95,25 @@ final class StatusBarController: NSObject {
     }
 
     private func lowestConnected() -> BatteryDevice? {
-        devices.filter { $0.connected && $0.battery != nil }
-            .min { ($0.battery ?? 101) < ($1.battery ?? 101) }
+        devices.filter { $0.connected && $0.effectiveLevel != nil }
+            .min { ($0.effectiveLevel ?? 101) < ($1.effectiveLevel ?? 101) }
     }
 
     private func updateTitle() {
         guard let button = statusItem.button else { return }
         let lowest = lowestConnected()
-        let level = lowest?.battery
+        let level = lowest?.effectiveLevel
         button.image = DeviceIcon.image(for: lowest?.type ?? "other", size: 18)
 
         switch Preferences.shared.displayMode {
         case "icon":
             button.title = ""
         case "all":
-            let values = devices.filter { $0.connected && $0.battery != nil }
-                .map { "\($0.battery ?? 0)%" }
+            let values = devices.filter { $0.connected && $0.effectiveLevel != nil }
+                .map { $0.statusText }
             button.title = values.isEmpty ? "" : " " + values.joined(separator: " ")
         default:
-            button.title = level.map { " \($0)%" } ?? " —"
+            button.title = lowest.map { " " + $0.statusText } ?? " —"
         }
 
         button.toolTip = lowest.map { "电量最低：\(DeviceIcon.label(for: $0.type)) \($0.name) \($0.detail)" } ?? "蓝牙设备电量"
@@ -127,22 +127,36 @@ final class StatusBarController: NSObject {
 
     private func deviceItem(_ device: BatteryDevice, active: Bool) -> NSMenuItem {
         let status = active ? "" : "  未连接"
-        let text = "\(device.name)\(status)      \(device.detail)"
+        let sourceSuffix = active && device.effectiveLevel != nil ? "   \(device.sourceLabel)" : ""
+        let text = "\(device.name)\(status)      \(device.detail)\(sourceSuffix)"
         let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
         item.image = DeviceIcon.image(for: device.type, size: 16)
         let color: NSColor
         if !active {
             color = .secondaryLabelColor
-        } else if (device.battery ?? 100) <= Preferences.shared.threshold {
+        } else if (device.effectiveLevel ?? 100) <= Preferences.shared.threshold {
             color = .systemRed
         } else {
             color = .labelColor
         }
-        item.attributedTitle = NSAttributedString(string: text, attributes: [
+        let attributed = NSMutableAttributedString(string: text, attributes: [
             .foregroundColor: color,
             .font: NSFont.systemFont(ofSize: 13)
         ])
-        item.toolTip = "\(DeviceIcon.label(for: device.type)) · 数据来源：\(device.source)"
+        if !sourceSuffix.isEmpty {
+            let nsText = text as NSString
+            let range = NSRange(location: nsText.length - (sourceSuffix as NSString).length,
+                                length: (sourceSuffix as NSString).length)
+            attributed.addAttributes([
+                .foregroundColor: NSColor.secondaryLabelColor,
+                .font: NSFont.systemFont(ofSize: 11)
+            ], range: range)
+        }
+        item.attributedTitle = attributed
+        let note = device.source == "battery_service"
+            ? "\n该数值由设备经 BLE 电池服务上报，可能与系统设置显示不同"
+            : ""
+        item.toolTip = "\(DeviceIcon.label(for: device.type)) · 数据来源：\(device.sourceLabel)\(note)"
         return item
     }
 
@@ -174,6 +188,9 @@ final class StatusBarController: NSObject {
                                  action: nil, keyEquivalent: "")
         updated.isEnabled = false
         menu.addItem(updated)
+        let sourceHint = NSMenuItem(title: "数值后标注来源；可能与系统设置不同", action: nil, keyEquivalent: "")
+        sourceHint.isEnabled = false
+        menu.addItem(sourceHint)
         menu.addItem(.separator())
 
         let connected = devices.filter { $0.connected }
