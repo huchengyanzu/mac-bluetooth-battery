@@ -86,9 +86,10 @@ AppIcon.png        应用图标源图（1024×1024）
 Info.plist                应用元信息与蓝牙用途说明
 build.sh                  仅本地构建
 uninstall.sh              只读卸载位置提示
-LICENSE                   MIT 许可
+LICENSE                   PolyForm NC 1.0 许可（禁止商用）
 ```
 
 ## 许可
 
-[MIT](LICENSE)。软件按原样提供，不附带适用性或兼容性保证。
+采用 [PolyForm Noncommercial License 1.0.0](LICENSE)：允许个人研究、实验、学习等**非商业用途**下自由使用、修改与分发，
+禁止商业使用。商用授权请联系作者。软件按原样提供，不附带适用性或兼容性保证。
